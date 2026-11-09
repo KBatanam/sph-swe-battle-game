@@ -76,6 +76,8 @@
 | `NetworkCharacterStatus.cs` | 硬直・クールダウンのホスト権威同期 |
 | `NetworkCharacterActions.cs` | 造波・雷のホストへの転送 |
 | `NetworkObjectiveBall.cs` | 目的球位置のホスト権威同期とクライアント補間 |
+| `NetworkBattleCommandLine.cs` | 検証用コマンドライン引数の解釈 |
+| `NetworkBattleAutoStartRunner.cs` | 検証用の自動接続・状態ログ出力 |
 
 ### asmdef を作らない判断
 
@@ -103,14 +105,44 @@ Mirrorのasmdef（Auto Referenced）を自動参照させる。
    - `PlayerCube.prefab` に `NetworkIdentity` と各ネットワークコンポーネントを追加。
    - シーンの `ObjectiveBall` に `NetworkIdentity` と `NetworkObjectiveBall` を追加。
    - `NetworkBattleSession` にオフライン用キャラクター（`PlayerCube`/`EnemyCube`）を登録。
+   - オフライン用の `PlayerCube` はネットワーク用プレハブのインスタンスを共有しているため、
+     シーン上のインスタンスからは `NetworkIdentity` などのネットワークコンポーネントを除去する。
+     残したままにするとMirrorがシーンオブジェクトとして扱い、プレイヤーが二重にスポーンする。
 3. シーンを保存する。
-4. 動作確認はParrelSyncまたは実機2台で行う。
+4. 動作確認は「動作確認の手順（2クライアント）」に従う。
 
 補足:
 - MirrorはAsset Store版を `Assets/Mirror` にコミット済みのため、clone直後のインポート作業は不要。
   更新する場合のみ `Window > Package Manager > My Assets` から再インポートする。
 - シーンオブジェクト（目的球）のスポーンが行われない場合は、
   Mirrorのシーンオブジェクト登録または `NetworkManager` の設定を確認する。
+
+## 動作確認の手順（2クライアント）
+
+GUI操作なしで、Editor（ホスト）とスタンドアロンビルド（ゲスト）の2プロセスで確認する。
+
+1. メニュー `Tools/Battle/Build/Build macOS Player` で `Builds/macOS/sph-swe-battle-game.app` を作る。
+   Build Settingsのシーン一覧に依存せず、`sph_swe.unity` を明示指定してビルドする。
+2. EditorでPlayし、UniCortexの拡張 `battle_network_session` に
+   `{"operation":"start_host"}` を送ってホストを開始する。
+   `{"operation":"status"}` で接続数・キャラ数・陣営・座標を取得できる。
+3. ビルドを次の引数で起動する。ゲストは引数だけで自動参加する。
+
+   | 引数 | 役割 |
+   |---|---|
+   | `-netguest <address>` | 指定アドレスへ自動参加する |
+   | `-nethost` | 自動でホストを開始する |
+   | `-netport <port>` | 接続ポート（既定値 7777） |
+   | `-netautomove <speed>` | 左右移動を自動入力する（同期の確認用） |
+   | `-netdiaginterval <sec>` | `NETDIAG` ログの出力間隔 |
+   | `-netleaveafter <sec>` | 指定秒後に退出する（切断の確認用） |
+   | `-netquitafter <sec>` | 指定秒後に終了する |
+   | `-logFile <path>` | プレイヤーログの出力先 |
+
+4. 各プロセスのログに `NETDIAG` 行が出力される。
+   接続状態、キャラ数、陣営、シミュレーション座標が1行ずつ記録されるため、
+   2プロセスの値を突き合わせて検証できる。
+
 
 ## 実装フェーズ
 
@@ -123,14 +155,25 @@ Mirrorのasmdef（Auto Referenced）を自動参照させる。
 
 ## 検証項目
 
-- [ ] Mirror導入後、Unity 6.3 LTS でコンパイルできる。
-- [ ] ホスト開始で自キャラが手前に1体スポーンする。
-- [ ] ゲスト接続で両者に2体のキャラが表示される。
-- [ ] 相手キャラの左右移動が補間されて表示される。
+- [x] Mirror導入後、Unity 6.3 LTS でコンパイルできる。
+- [x] ホスト開始で自キャラが手前に1体スポーンする。
+- [x] ゲスト接続で両者に2体のキャラが表示される。
+- [x] 相手キャラの左右移動が補間されて表示される。
 - [ ] 目的球の位置が両者で概ね一致する。
 - [ ] 造波が両者の流体に反映される。
 - [ ] 雷の硬直・クールダウンがホスト権威で一致する。
-- [ ] 切断時にセッションが終了し、オフライン用キャラが復帰する。
+- [x] 切断時にセッションが終了し、オフライン用キャラが復帰する。
+
+確認済みの項目は、Editor（ホスト）とmacOSビルド（ゲスト）の2プロセスで確認した。
+目的球・造波・雷の同期は `feature/network-m23` をマージした後に確認する。
+
+### 検証で見つかった不具合
+
+- **プレイヤーの二重スポーン**
+  - オフライン用の `PlayerCube` がネットワーク用プレハブのインスタンスだったため、
+    Mirrorがシーンオブジェクトとして扱い、ホスト開始時に2体目がスポーンしていた。
+  - `Tools/Battle/Setup/Configure Network Battle` でシーンインスタンスから
+    ネットワークコンポーネントを除去するよう修正した。
 
 ## 既知のリスクと未解決事項
 
