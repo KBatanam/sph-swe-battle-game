@@ -37,6 +37,7 @@ namespace SphSwe.Editor
 
             ConfigurePlayerPrefab(playerPrefabAsset);
             ConfigureNetworkManager(playerPrefabAsset, playerCube, enemyCube);
+            RemoveNetworkComponents(playerCube);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(playerCube.scene);
@@ -107,6 +108,30 @@ namespace SphSwe.Editor
             serializedDebugUi.ApplyModifiedProperties();
 
             EditorUtility.SetDirty(networkManagerObject);
+        }
+
+        /// <summary>
+        /// オフライン用キャラクターはネットワーク用プレハブのインスタンスを共有している。
+        /// そのままにするとMirrorがシーンオブジェクトとして扱い、プレイヤーが二重にスポーンするため、
+        /// シーン上のインスタンスからネットワークコンポーネントを取り除く。
+        /// </summary>
+        private static void RemoveNetworkComponents(GameObject offlineCharacter)
+        {
+            RemoveComponent<NetworkCharacterMovement>(offlineCharacter);
+            RemoveComponent<NetworkBattleCharacter>(offlineCharacter);
+            RemoveComponent<NetworkIdentity>(offlineCharacter);
+        }
+
+        private static void RemoveComponent<T>(GameObject gameObject) where T : Component
+        {
+            var component = gameObject.GetComponent<T>();
+
+            if (component == null)
+            {
+                return;
+            }
+
+            UnityEngine.Object.DestroyImmediate(component, true);
         }
 
         private static T EnsureComponent<T>(GameObject gameObject) where T : Component
