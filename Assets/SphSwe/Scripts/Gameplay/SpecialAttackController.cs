@@ -34,6 +34,12 @@ namespace SphSwe.Gameplay
         /// </summary>
         public event Action SelectedSlotChanged;
 
+        /// <summary>
+        /// 必殺技の使用に成功したときに通知する。
+        /// ネットワーク対戦では、このイベントをサーバーへ転送するために使用する。
+        /// </summary>
+        public event Action SpecialAttackUsed;
+
         public int SlotCount => specialAttackSlots?.Length ?? 0;
 
         public int SelectedSlotIndex => selectedSlotIndex;
@@ -86,8 +92,18 @@ namespace SphSwe.Gameplay
             }
 
             remainingCooldownDuration = cooldownDuration;
+            SpecialAttackUsed?.Invoke();
 
             return true;
+        }
+
+        /// <summary>
+        /// クールダウン残り時間を権威側の値で上書きする。
+        /// クライアント側ではサーバーが同期した値を受け取って適用する。
+        /// </summary>
+        public void SetAuthoritativeRemainingCooldownDuration(float remainingCooldown)
+        {
+            remainingCooldownDuration = Mathf.Max(0f, remainingCooldown);
         }
 
         public void SelectPreviousSlot()

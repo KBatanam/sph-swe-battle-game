@@ -335,3 +335,19 @@ Playerが複数の必殺技スロットを循環選択できる仕組みを実�
 - `EnemyAiSetupMenu`も`SpecialAttackController`を設定するよう更新した。
 
 詳細は`Documentation/18-Gameplay-And-Special-Attack-Ideas.md`を参照する。
+
+## 最新状況（2026年12月2日）: ネットワークM4
+
+ネットワーク対戦のM4（カウントダウン、先取5点、結果画面、再戦、切断処理）まで実装し、
+macOSの開発ビルド2プロセスで動作確認した。詳細と検証結果は
+`Documentation/20-Network-Multiplayer.md` に記録した。
+
+- 追加: `NetworkBattleMatch`、`NetworkBattleMatchHud`、`NetworkBattleMatchTestDriver`
+- 検証ビルド: `Tools/Battle/Build/Build macOS Verification Player`
+- 検証ログ: `Logs/m4-final-host.log`、`Logs/m4-final-guest.log`、
+  `Logs/m4-disconnect-host.log`、`Logs/m4-disconnect-guest.log`
+- 検証画像: `Logs/m4-editor-countdown.png`、`Logs/m4-editor-result.png`、
+  `Logs/m4-editor-client-result2.png`
+- 修正: ネットワークキャラクターのY位置をオフラインと同じ1.5へ揃え、水面への埋もれを解消
+- 未確認: 雷を実際に命中させた際の硬直同期
+- 次の候補: M5（入力ソース抽象化、AI練習モード維持）、M6（セルフホストリレー）
