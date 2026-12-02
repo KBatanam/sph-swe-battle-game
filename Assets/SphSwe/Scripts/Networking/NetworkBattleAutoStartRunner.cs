@@ -27,6 +27,7 @@ namespace SphSwe.Networking
         private float elapsed;
         private float nextDiagnosticsAt;
         private float nextScreenshotAt;
+        private float nextActionAt;
         private int screenshotIndex;
 
         private static readonly StringBuilder Builder = new StringBuilder();
@@ -54,7 +55,7 @@ namespace SphSwe.Networking
                 $"NETDIAG action=bootstrap role={(options.StartHost ? "Host" : "Guest")} " +
                 $"guestAddress={options.GuestAddress} port={options.Port} " +
                 $"leaveAfter={options.LeaveAfterSeconds} quitAfter={options.QuitAfterSeconds} " +
-                $"autoMove={options.AutoMoveSpeed}"
+                $"autoMove={options.AutoMoveSpeed} matchTest={options.MatchTestEnabled}"
             );
         }
 
@@ -78,6 +79,7 @@ namespace SphSwe.Networking
             }
 
             UpdateAutoMove();
+            UpdateAutoAction();
             UpdateLeave();
             UpdateDiagnostics();
             UpdateScreenshots();
@@ -112,7 +114,16 @@ namespace SphSwe.Networking
             started = true;
             nextDiagnosticsAt = 0f;
             nextScreenshotAt = options.ScreenshotIntervalSeconds;
+            nextActionAt = options.AutoActionIntervalSeconds;
             lastOfflineCharactersActive = IsOfflinePlayerActive();
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (options.MatchTestEnabled && options.StartHost)
+            {
+                gameObject.AddComponent<NetworkBattleMatchTestDriver>();
+                Debug.Log("NETDIAG action=match-test-driver-added");
+            }
+#endif
         }
 
         private void UpdateAutoMove()
@@ -147,6 +158,36 @@ namespace SphSwe.Networking
 
             var direction = Mathf.Sin(Time.time * options.AutoMoveSpeed * Mathf.PI);
             motor.SetHorizontalDirection(direction);
+        }
+
+        private void UpdateAutoAction()
+        {
+            if (options.AutoActionIntervalSeconds <= 0f || !NetworkClient.isConnected)
+            {
+                return;
+            }
+
+            if (elapsed < nextActionAt)
+            {
+                return;
+            }
+
+            nextActionAt = elapsed + Mathf.Max(1f, options.AutoActionIntervalSeconds);
+
+            var localPlayer = NetworkClient.localPlayer;
+
+            if (localPlayer == null)
+            {
+                return;
+            }
+
+            var waveGenerator = localPlayer.GetComponentInChildren<WaveGenerator>();
+            var lightningCannon = localPlayer.GetComponentInChildren<LightningCannon>();
+
+            var waveGenerated = waveGenerator != null && waveGenerator.TryGenerateWave();
+            var lightningFired = lightningCannon != null && lightningCannon.TryFireLightningCannon();
+
+            Debug.Log($"NETDIAG action=autoact wave={waveGenerated} lightning={lightningFired}");
         }
 
         private void UpdateLeave()
@@ -192,6 +233,8 @@ namespace SphSwe.Networking
             Builder.Clear();
             Builder.Append("NETDIAG tick=");
             Builder.Append(elapsed.ToString("0.0", CultureInfo.InvariantCulture));
+            Builder.Append(" time=");
+            Builder.Append(Time.time.ToString("0.00", CultureInfo.InvariantCulture));
             Builder.Append(" state=");
             Builder.Append(state);
             Builder.Append(" serverActive=");
@@ -212,6 +255,24 @@ namespace SphSwe.Networking
             Builder.Append(" characters=");
             Builder.Append(characters.Length);
 
+            var match = FindFirstObjectByType<NetworkBattleMatch>();
+
+            if (match != null)
+            {
+                Builder.Append(" matchState=");
+                Builder.Append(match.State);
+                Builder.Append(" matchScore=");
+                Builder.Append(match.PlayerScore);
+                Builder.Append("-");
+                Builder.Append(match.EnemyScore);
+                Builder.Append(" countdown=");
+                Builder.Append(
+                    match.CountdownRemaining.ToString("0.00", CultureInfo.InvariantCulture)
+                );
+                Builder.Append(" winner=");
+                Builder.Append(match.Winner);
+            }
+
             Debug.Log(Builder.ToString());
 
             var simulation = FindFirstObjectByType<SphSweSimulation>();
@@ -224,11 +285,31 @@ namespace SphSwe.Networking
                     ? simulation.transform.InverseTransformPoint(character.transform.position)
                     : character.transform.position;
 
+                var stunStatus = character.GetComponent<StunStatus>();
+                var lightningCannon = character.GetComponent<LightningCannon>();
+
                 Debug.Log(
                     $"NETDIAG character index={index} name={character.name} " +
                     $"side={character.Side} owned={(identity != null && identity.isOwned)} " +
                     $"x={localPosition.x.ToString("0.0000", CultureInfo.InvariantCulture)} " +
-                    $"z={localPosition.z.ToString("0.0000", CultureInfo.InvariantCulture)}"
+                    $"z={localPosition.z.ToString("0.0000", CultureInfo.InvariantCulture)} " +
+                    $"stun={(stunStatus != null ? stunStatus.RemainingStunDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)} " +
+                    $"cooldown={(lightningCannon != null ? lightningCannon.RemainingCooldownDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)}"
+                );
+            }
+
+            var objectiveBall = FindFirstObjectByType<NetworkObjectiveBall>();
+
+            if (objectiveBall != null)
+            {
+                var ballPosition = simulation != null
+                    ? simulation.transform.InverseTransformPoint(objectiveBall.transform.position)
+                    : objectiveBall.transform.position;
+
+                Debug.Log(
+                    $"NETDIAG ball x={ballPosition.x.ToString("0.0000", CultureInfo.InvariantCulture)} " +
+                    $"y={ballPosition.y.ToString("0.0000", CultureInfo.InvariantCulture)} " +
+                    $"z={ballPosition.z.ToString("0.0000", CultureInfo.InvariantCulture)}"
                 );
             }
         }

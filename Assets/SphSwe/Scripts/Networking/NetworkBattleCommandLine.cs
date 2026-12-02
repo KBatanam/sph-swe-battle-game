@@ -18,6 +18,8 @@ namespace SphSwe.Networking
         public const string ScreenshotIntervalArgument = "-netscreenshotinterval";
         public const string ScreenshotDirectoryArgument = "-netscreenshotdir";
         public const string DiagnosticsIntervalArgument = "-netdiaginterval";
+        public const string AutoActionArgument = "-netautoact";
+        public const string MatchTestArgument = "-netmatchtest";
 
         private NetworkBattleCommandLineOptions(
             bool startHost,
@@ -28,7 +30,9 @@ namespace SphSwe.Networking
             float autoMoveSpeed,
             float screenshotIntervalSeconds,
             string screenshotDirectory,
-            float diagnosticsIntervalSeconds)
+            float diagnosticsIntervalSeconds,
+            float autoActionIntervalSeconds,
+            bool matchTestEnabled)
         {
             StartHost = startHost;
             GuestAddress = guestAddress;
@@ -39,6 +43,8 @@ namespace SphSwe.Networking
             ScreenshotIntervalSeconds = screenshotIntervalSeconds;
             ScreenshotDirectory = screenshotDirectory;
             DiagnosticsIntervalSeconds = diagnosticsIntervalSeconds;
+            AutoActionIntervalSeconds = autoActionIntervalSeconds;
+            MatchTestEnabled = matchTestEnabled;
         }
 
         public bool StartHost { get; }
@@ -59,6 +65,10 @@ namespace SphSwe.Networking
 
         public float DiagnosticsIntervalSeconds { get; }
 
+        public float AutoActionIntervalSeconds { get; }
+
+        public bool MatchTestEnabled { get; }
+
         public bool HasNetworkAction =>
             StartHost || !string.IsNullOrEmpty(GuestAddress);
 
@@ -73,6 +83,8 @@ namespace SphSwe.Networking
             var screenshotInterval = 0f;
             var screenshotDirectory = string.Empty;
             var diagnosticsInterval = 1f;
+            var autoActionInterval = 0f;
+            var matchTestEnabled = false;
 
             for (var index = 0; index < arguments.Length; index++)
             {
@@ -107,6 +119,12 @@ namespace SphSwe.Networking
                     case DiagnosticsIntervalArgument:
                         diagnosticsInterval = ReadFloat(arguments, ref index, diagnosticsInterval);
                         break;
+                    case AutoActionArgument:
+                        autoActionInterval = ReadFloat(arguments, ref index, autoActionInterval);
+                        break;
+                    case MatchTestArgument:
+                        matchTestEnabled = true;
+                        break;
                 }
             }
 
@@ -119,7 +137,9 @@ namespace SphSwe.Networking
                 autoMoveSpeed,
                 screenshotInterval,
                 screenshotDirectory,
-                diagnosticsInterval
+                diagnosticsInterval,
+                autoActionInterval,
+                matchTestEnabled
             );
         }
 

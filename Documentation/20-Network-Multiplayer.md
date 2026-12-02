@@ -43,8 +43,9 @@
 |---|---|---|
 | 流体・水面 | 各クライアントのローカル | 見た目の一致は求めない |
 | 目的球の位置 | ホスト | `NetworkObjectiveBall` で同期・クライアントは補間 |
-| スコア | ホスト | （M4で実装予定） |
-| 側面波の発生 | ホスト | （M3で実装予定） |
+| スコア | ホスト | `BattleScoreController` の値を `NetworkBattleMatch` が同期 |
+| 試合進行（待機・カウントダウン・勝敗・再戦） | ホスト | `NetworkBattleMatch` の SyncVar |
+| 側面波の発生 | ホスト | `PeriodicSideWaveController`（M3では未同期） |
 | キャラ移動（左右X） | 各クライアント | `NetworkCharacterMovement`（ClientToServer同期） |
 | 造波 | 発行者→ホスト | `NetworkCharacterActions` の Command でホスト流体へ適用 |
 | 雷の発射 | 発行者→ホスト | Command でホストが命中判定・硬直を確定 |
@@ -76,6 +77,9 @@
 | `NetworkCharacterStatus.cs` | 硬直・クールダウンのホスト権威同期 |
 | `NetworkCharacterActions.cs` | 造波・雷のホストへの転送 |
 | `NetworkObjectiveBall.cs` | 目的球位置のホスト権威同期とクライアント補間 |
+| `NetworkBattleMatch.cs` | 試合状態・スコア・勝敗のホスト権威同期と再戦 |
+| `NetworkBattleMatchHud.cs` | 待機・カウントダウン・結果画面・再戦ボタン |
+| `NetworkBattleMatchTestDriver.cs` | M4検証用の自動得点・再戦（開発ビルドのみ） |
 | `NetworkBattleCommandLine.cs` | 検証用コマンドライン引数の解釈 |
 | `NetworkBattleAutoStartRunner.cs` | 検証用の自動接続・状態ログ出力 |
 
@@ -104,6 +108,9 @@ Mirrorのasmdef（Auto Referenced）を自動参照させる。
    - `playerPrefab` に `PlayerCube.prefab` を設定。
    - `PlayerCube.prefab` に `NetworkIdentity` と各ネットワークコンポーネントを追加。
    - シーンの `ObjectiveBall` に `NetworkIdentity` と `NetworkObjectiveBall` を追加。
+   - `Battle Match` オブジェクトを作成し、`NetworkIdentity` と `NetworkBattleMatch` を追加。
+   - `Canvas` に `MatchPanel`（待機・カウントダウン・結果）と `Rematch` ボタン、
+     `NetworkBattleMatchHud` を追加。
    - `NetworkBattleSession` にオフライン用キャラクター（`PlayerCube`/`EnemyCube`）を登録。
    - オフライン用の `PlayerCube` はネットワーク用プレハブのインスタンスを共有しているため、
      シーン上のインスタンスからは `NetworkIdentity` などのネットワークコンポーネントを除去する。
@@ -135,6 +142,8 @@ GUI操作なしで、Editor（ホスト）とスタンドアロンビルド（�
    | `-netport <port>` | 接続ポート（既定値 7777） |
    | `-netautomove <speed>` | 左右移動を自動入力する（同期の確認用） |
    | `-netdiaginterval <sec>` | `NETDIAG` ログの出力間隔 |
+   | `-netautoact <sec>` | 指定間隔で造波・雷を自動発射する（M2/M3の確認用） |
+   | `-netmatchtest` | ホストが自動で得点と再戦を実行する（M4の確認用） |
    | `-netleaveafter <sec>` | 指定秒後に退出する（切断の確認用） |
    | `-netquitafter <sec>` | 指定秒後に終了する |
    | `-logFile <path>` | プレイヤーログの出力先 |
@@ -144,12 +153,53 @@ GUI操作なしで、Editor（ホスト）とスタンドアロンビルド（�
    2プロセスの値を突き合わせて検証できる。
 
 
+### M4（試合進行）の確認手順
+
+ホストとゲストを別プロセスで起動し、ホストに `-netmatchtest` を付ける。
+ホストはプレイ中に目的球を交互のゴールへ移動させ、5点先取の決着後に自動で再戦する。
+
+> [!NOTE]
+> `-netmatchtest` は試合進行の検証専用であり、通常のゲームプレイではない。
+> 目的球を約0.9秒ごとにゴール境界へ移動させるため、得点が非常に速く発生する。
+> 通常の得点挙動を確認する場合は `-netmatchtest` を付けずに起動する。
+
+```bash
+# ホスト
+Builds/macOS/sph-swe-battle-game-verify.app/Contents/MacOS/sph-swe-battle-game \
+  -nethost -netmatchtest -netdiaginterval 0.5 -netquitafter 42 \
+  -logFile Logs/m4-final-host.log
+
+# ゲスト（ホスト起動の3秒後）
+Builds/macOS/sph-swe-battle-game-verify.app/Contents/MacOS/sph-swe-battle-game \
+  -netguest 127.0.0.1 -netdiaginterval 0.5 -netquitafter 42 \
+  -logFile Logs/m4-final-guest.log
+```
+
+ホスト側は `NETDIAG match action=...`、両者に `NETDIAG tick=... matchState=...
+matchScore=... winner=...` が出力される。期待する遷移は次のとおり。
+
+```text
+WaitingForPlayers
+  → Countdown（3秒）
+  → Playing
+  → Finished（先取5点）
+  → Countdown（再戦）
+  → Playing ...
+```
+
+ゲスト切断の確認は、ゲストに `-netleaveafter <sec>` を付ける。
+ホストが `WaitingForPlayers` へ戻り、`serverConnections=1` になれば成功。
+
+Unity Editorをホストにする場合は、UniCortex拡張 `battle_network_session` の
+`start_host` / `join` / `rematch` / `force_goal` / `status` を使う。
+`force_goal` はホスト側の目的球をゴール境界へ移動させる検証用操作である。
+
 ## 実装フェーズ
 
 - **M1（実装済み）**: Mirror導入、セッション確立、自キャラ移動同期、陣営・入力・視点。
-- **M2（このPRで実装）**: 目的球同期、硬直・クールダウン同期。
-- **M3（このPRで実装）**: 造波・雷のイベント転送。側面波の同期は未実装。
-- **M4（未実装）**: カウントダウン、勝敗条件（先取5点）、結果画面、再戦、切断処理。
+- **M2（実装済み）**: 目的球同期、硬直・クールダウン同期。クールダウンと球位置は2クライアントで確認済み。
+- **M3（実装済み）**: 造波・雷のイベント転送。ホストでの適用を確認済み。側面波の同期は未実装。
+- **M4（実装済み）**: カウントダウン、勝敗条件（先取5点）、結果画面、再戦、切断処理。
 - **M5（未実装）**: 入力ソース抽象化のリファクタ、AI練習モードの維持。
 - **M6（未実装）**: セルフホストリレーによるオンライン化。
 
@@ -159,13 +209,53 @@ GUI操作なしで、Editor（ホスト）とスタンドアロンビルド（�
 - [x] ホスト開始で自キャラが手前に1体スポーンする。
 - [x] ゲスト接続で両者に2体のキャラが表示される。
 - [x] 相手キャラの左右移動が補間されて表示される。
-- [ ] 目的球の位置が両者で概ね一致する。
-- [ ] 造波が両者の流体に反映される。
-- [ ] 雷の硬直・クールダウンがホスト権威で一致する。
+- [x] 目的球の位置が両者で概ね一致する（最大差 0.078、補間込み）。
+- [x] 造波がホストの流体に反映される（`NETDIAG command=wave applied`）。
+- [x] 雷のクールダウンがホスト権威で一致する。
+- [ ] 雷の硬直がホスト権威で一致する（命中ケースが未確認）。
+- [x] 2人接続でカウントダウン後にプレイが開始する。
+- [x] 先取5点で勝敗が確定し、結果画面が表示される。
+- [x] スコアがホストとゲストで一致する。
+- [x] 再戦でスコアと目的球がリセットされ、再びカウントダウンする。
+- [x] ゲスト切断でホストが待機状態へ戻る。
 - [x] 切断時にセッションが終了し、オフライン用キャラが復帰する。
 
-確認済みの項目は、Editor（ホスト）とmacOSビルド（ゲスト）の2プロセスで確認した。
-目的球・造波・雷の同期は `feature/network-m23` をマージした後に確認する。
+確認済みの項目は、macOSの検証ビルド2プロセス（ホスト／ゲスト）と、
+Unity Editor（ホストまたはゲスト）＋検証ビルドの組み合わせで確認した。
+
+### M4検証結果（2026年12月2日）
+
+macOS開発ビルド2プロセスで42秒間実行し、次の遷移を確認した。
+
+```text
+ホスト: WaitingForPlayers → Countdown(3.00) → Playing
+       → Finished(5-4, Near) → Countdown → Playing
+       → Finished(4-5, Far)  → Countdown → Playing ...
+ゲスト: Countdown → Playing → Finished(5-4, Near)
+       → Countdown → Playing → Finished(4-5, Far) → ...
+```
+
+- ホストとゲストの `matchState` / `matchScore` は同じtickで一致した。
+- 結果画面はホストが `YOU WIN`、ゲストが `YOU LOSE` を表示し、
+  最終スコアと再戦待ちメッセージを表示した。
+- ホストの `Rematch` でスコアが0-0、目的球が中央へ戻り、カウントダウンが再開した。
+- ゲストを `-netleaveafter 8` で退出させると、ホストは
+  `WaitingForPlayers` へ戻り、`serverConnections=1` になった。
+- 例外・NullReferenceは検出されなかった。
+
+最終ビルドでは24秒の再確認も行い、`WaitingForPlayers → Countdown → Playing →
+Finished(5-4, Near) → Countdown → Playing` と、ゲスト退出後の
+`WaitingForPlayers` 復帰を確認した。
+
+証跡:
+
+- `Logs/m4-final-host.log`, `Logs/m4-final-guest.log`
+- `Logs/m4-final2-host.log`, `Logs/m4-final2-guest.log`（最終ビルド）
+- `Logs/m4-disconnect-host.log`, `Logs/m4-disconnect-guest.log`
+- `Logs/m4-editor-countdown.png`, `Logs/m4-editor-result.png`
+- `Logs/m4-editor-client-result2.png`
+- `Logs/m4-height-playing.png`（キャラクター高さ修正後）
+- `Logs/m4-height-final.png`（最終ビルドでホスト／ゲスト2体を確認）
 
 ### 検証で見つかった不具合
 
@@ -174,6 +264,12 @@ GUI操作なしで、Editor（ホスト）とスタンドアロンビルド（�
     Mirrorがシーンオブジェクトとして扱い、ホスト開始時に2体目がスポーンしていた。
   - `Tools/Battle/Setup/Configure Network Battle` でシーンインスタンスから
     ネットワークコンポーネントを除去するよう修正した。
+- **ネットワークキャラクターが水面に埋もれる**
+  - ネットワーク用プレハブのY位置が1.2で、オフライン用キャラクターの1.5より低く、
+    スポーン時に水面下へ埋もれていた。
+  - `NetworkBattleCharacter` に `sideHeight`（既定値1.5）を追加し、
+    陣営配置時にオフライン用キャラクターと同じ高さへ揃えるよう修正した。
+  - 修正後の表示は `Logs/m4-height-playing.png` で確認できる。
 
 ## 既知のリスクと未解決事項
 
@@ -189,3 +285,14 @@ GUI操作なしで、Editor（ホスト）とスタンドアロンビルド（�
   - GPU非決定性により、両者の水面形状は一致しない。勝敗（球・スコア）は一致させる。
 - **シーンオブジェクトのスポーン**
   - Mirrorのシーンオブジェクト機構に依存するため、実機で確認する。
+- **再戦の開始権限**
+  - 現状はホストだけが再戦を開始できる。クライアントはホストの開始を待つ。
+- **試合待機中の操作**
+  - 接続待ち・カウントダウン・結果表示中は、移動・造波・雷を停止する。
+  - ホストが1人で練習したい場合は、ネットワーク対戦を開始しない。
+- **雷の硬直**
+  - クールダウン同期は確認済みだが、実際に命中させた際の硬直同期は未確認。
+  - `LightningCannon` の当たり判定とビーム形状を調整した後に再確認する。
+- **検証用UI**
+  - `NetworkConnectionDebugUI` のOnGUIが結果画面の左上に重なる。
+  - 本番UIへ移行する際に、デバッグUIを開発ビルド限定または非表示にする。

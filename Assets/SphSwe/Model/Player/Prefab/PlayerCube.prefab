@@ -22,6 +22,8 @@ GameObject:
   - component: {fileID: 4683564190526745234}
   - component: {fileID: 1065256061491200181}
   - component: {fileID: 5629503042878501596}
+  - component: {fileID: 6903258474278117849}
+  - component: {fileID: 7782361763846983522}
   m_Layer: 0
   m_Name: PlayerCube
   m_TagString: Untagged
@@ -272,6 +274,7 @@ MonoBehaviour:
   playerController: {fileID: 0}
   enemyController: {fileID: 0}
   sideBoundaryInset: 0.25
+  sideHeight: 1.5
 --- !u!114 &5629503042878501596
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -289,6 +292,41 @@ MonoBehaviour:
   syncInterval: 0
   simulation: {fileID: 0}
   interpolationRate: 20
+--- !u!114 &6903258474278117849
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4125875441369395985}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d8d64b46357411fa4c483f90dbcb19c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SphSwe.Networking.NetworkCharacterStatus
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  stunStatus: {fileID: 0}
+  lightningCannon: {fileID: 0}
+--- !u!114 &7782361763846983522
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4125875441369395985}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a09e75b62704cacb70ac08e9bcf8246, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SphSwe.Networking.NetworkCharacterActions
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  waveGenerator: {fileID: 0}
+  lightningCannon: {fileID: 0}
+  gpuSimulation: {fileID: 0}
 --- !u!1001 &4582413768519700434
 PrefabInstance:
   m_ObjectHideFlags: 0

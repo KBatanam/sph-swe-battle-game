@@ -32,15 +32,43 @@ namespace SphSwe.Networking
         [SerializeField, Min(0f)]
         private float sideBoundaryInset = 0.25f;
 
+        [Tooltip("シミュレーション座標系でのキャラクターの高さ。水面から頭が出る位置に合わせる。")]
+        [SerializeField]
+        private float sideHeight = 1.5f;
+
         public NetworkPlayerSide Side { get; private set; } = NetworkPlayerSide.Near;
 
         public event Action<NetworkPlayerSide> SideResolved;
 
+        private BattleCharacterMotor characterMotor;
+        private WaveGenerator waveGenerator;
+        private LightningCannon lightningCannon;
+        private bool matchInputEnabled = true;
         private bool viewConfigured;
 
         private void Awake()
         {
             ResolveReferences();
+        }
+
+        /// <summary>
+        /// 試合の待機中・カウントダウン中・結果表示中は入力を止める。
+        /// ネットワーク対戦の試合進行 (<see cref="NetworkBattleMatch"/>) から毎フレーム適用される。
+        /// </summary>
+        public void SetMatchInputEnabled(bool inputEnabled)
+        {
+            if (matchInputEnabled == inputEnabled)
+            {
+                return;
+            }
+
+            matchInputEnabled = inputEnabled;
+            ApplyInputAvailability();
+
+            if (!matchInputEnabled && characterMotor != null)
+            {
+                characterMotor.SetHorizontalDirection(0f);
+            }
         }
 
         public override void OnStartServer()
@@ -85,6 +113,21 @@ namespace SphSwe.Networking
             {
                 enemyController = GetComponent<EnemyController>();
             }
+
+            if (characterMotor == null)
+            {
+                characterMotor = GetComponent<BattleCharacterMotor>();
+            }
+
+            if (waveGenerator == null)
+            {
+                waveGenerator = GetComponent<WaveGenerator>();
+            }
+
+            if (lightningCannon == null)
+            {
+                lightningCannon = GetComponent<LightningCannon>();
+            }
         }
 
         private NetworkPlayerSide ResolveSide()
@@ -118,18 +161,34 @@ namespace SphSwe.Networking
 
             var localPosition = simulationTransform.InverseTransformPoint(transform.position);
             localPosition.x = center.x;
+            localPosition.y = sideHeight;
             localPosition.z = localZ;
             transform.position = simulationTransform.TransformPoint(localPosition);
         }
 
         private void ApplyInputAvailability()
         {
-            var isLocallyControlled = isLocalPlayer;
+            var isLocallyControlled = isLocalPlayer && matchInputEnabled;
 
             if (playerController != null)
             {
                 playerController.enabled = isLocallyControlled;
-                playerController.MovementInputSign = 1f;
+
+                // Far側はカメラを180度回転しているため、左右入力も反転する。
+                playerController.MovementInputSign =
+                    Side == NetworkPlayerSide.Far ? -1f : 1f;
+            }
+
+            if (waveGenerator != null)
+            {
+                waveGenerator.enabled = isLocallyControlled;
+            }
+
+            if (lightningCannon != null)
+            {
+                // クールダウンはホスト権威で進めるため、サーバーでは
+                // 非オーナーのキャラクターもLightningCannonを動かしておく。
+                lightningCannon.enabled = isLocallyControlled || isServer;
             }
 
             if (enemyController != null)
@@ -151,11 +210,6 @@ namespace SphSwe.Networking
             if (Side != NetworkPlayerSide.Far)
             {
                 return;
-            }
-
-            if (playerController != null)
-            {
-                playerController.MovementInputSign = -1f;
             }
 
             var mainCamera = Camera.main;

@@ -101,6 +101,13 @@ namespace SphSwe.Networking
             }
 
             gpuSimulation.TryApplyWaveImpulse(center, direction, radius, strength);
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log(
+                $"NETDIAG command=wave applied center={center} strength={strength}",
+                this
+            );
+#endif
         }
 
         [Command]
@@ -111,7 +118,11 @@ namespace SphSwe.Networking
                 return;
             }
 
-            lightningCannon.TryFireLightningCannon();
+            var fired = lightningCannon.TryFireLightningCannon();
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log($"NETDIAG command=lightning applied fired={fired}", this);
+#endif
         }
     }
 }
