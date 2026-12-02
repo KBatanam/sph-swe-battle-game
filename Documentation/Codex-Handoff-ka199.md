@@ -319,3 +319,19 @@ Unity EditorのPlay検証では、Enemyの横移動、`-Z`方向への波生成�
 水面解像度128×128で十分なFPSを確認したため、この値を維持する。近傍粒子が見つからない頂点では水深0による局所的なくぼみが見える場合があり、現時点では既知の描画課題として許容する。詳細は`Documentation/19-GPU-Fluid-Surface-Mesh.md`を参照する。
 
 Enemy AIは、目的球がPlayer側にある場合も低頻度で攻撃波を発生させるよう更新した。雷砲はPlayer位置を毎フレーム追跡せず、予告時間の開始時に照準位置を固定する。命中を狙う確率と明確に外す照準オフセットを持たせ、回避可能性を確保した。難易度パラメータは引き続きInspectorで調整する。
+
+## 最新状況（2026年12月2日）: ネットワークM4
+
+ネットワーク対戦のM4（カウントダウン、先取5点、結果画面、再戦、切断処理）まで実装し、
+macOSの開発ビルド2プロセスで動作確認した。詳細と検証結果は
+`Documentation/20-Network-Multiplayer.md` に記録した。
+
+- 追加: `NetworkBattleMatch`、`NetworkBattleMatchHud`、`NetworkBattleMatchTestDriver`
+- 検証ビルド: `Tools/Battle/Build/Build macOS Verification Player`
+- 検証ログ: `Logs/m4-final-host.log`、`Logs/m4-final-guest.log`、
+  `Logs/m4-disconnect-host.log`、`Logs/m4-disconnect-guest.log`
+- 検証画像: `Logs/m4-editor-countdown.png`、`Logs/m4-editor-result.png`、
+  `Logs/m4-editor-client-result2.png`
+- 修正: ネットワークキャラクターのY位置をオフラインと同じ1.5へ揃え、水面への埋もれを解消
+- 未確認: 雷を実際に命中させた際の硬直同期
+- 次の候補: M5（入力ソース抽象化、AI練習モード維持）、M6（セルフホストリレー）
