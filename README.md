@@ -18,7 +18,7 @@ SPH-SWE（Smoothed Particle Hydrodynamicsによる浅水方程式）で計算し
 
 ## 開発環境
 
-- Unity 6.3 LTS（6000.3.22f1）
+- Unity 6.3 LTS（6000.3.27f2）
 - Universal Render Pipeline 17.3.0
 - Input System 1.20.0
 - TextMesh Pro
@@ -64,9 +64,10 @@ Codexは開発支援に使用しているものであり、このゲームをclo
 |---|---|
 | `A` / `D` | Playerを左右へ移動 |
 | 左クリック | Playerの正面から波を発生 |
-| `Space` | クールタイム完了時に雷砲を発射 |
+| マウスホイール、`W` / `S` | 必殺技スロットを循環選択 |
+| `Space` | クールタイム完了時に選択中の必殺技を使用 |
 
-`W` / `S`による必殺技切り替えは将来実装予定です。
+初期構成では、雷砲1枠と空スロット2枠を切り替えられます。クールタイムは全必殺技で共有されます。
 
 ## 別環境での再現方法
 
@@ -75,7 +76,7 @@ Codexは開発支援に使用しているものであり、このゲームをclo
 - Git
 - Git LFS
 - Unity Hub
-- Unity 6.3 LTS（6000.3.22f1）
+- Unity 6.3 LTS（6000.3.27f2）
 
 ### 2. Clone
 
@@ -95,7 +96,7 @@ git lfs pull
 ### 3. Unityで開く
 
 1. Unity Hubの`Add`からcloneしたプロジェクトフォルダを追加します。
-2. Unity 6.3 LTS（6000.3.22f1）で開きます。
+2. Unity 6.3 LTS（6000.3.27f2）で開きます。
 3. Packageの解決とAssetのImportが完了するまで待ちます。
 4. `Assets/SphSwe/Scenes/sph_swe.unity`を開きます。
 5. ConsoleにErrorがないことを確認してPlayします。
@@ -107,7 +108,7 @@ Package Managerの依存関係は`Packages/manifest.json`と`Packages/packages-l
 別PCで同じ開発環境を再現する際は、次を確認してください。
 
 ```text
-Unity Editor: 6000.3.22f1
+Unity Editor: 6000.3.27f2
 Render Pipeline: Universal Render Pipeline 17.3.0
 Main Scene: Assets/SphSwe/Scenes/sph_swe.unity
 Git LFS: インストール後にgit lfs pullを実行
@@ -179,9 +180,7 @@ Assets/SphSwe/
 
 ## 今後の展望
 
-- マウスホイール、または`W` / `S`キーによる必殺技の切り替え
 - 移動速度上昇、波の強化など、新しい必殺技の追加
-- 必殺技選択状態を確認できるUIの追加
 - Enemy AIの難易度と行動パターンの調整
 - 水面補間に失敗した頂点へ発生する局所的なくぼみの改善
 - 水面Shaderの透明感、反射、影および深度表現の改善

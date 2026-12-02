@@ -5,8 +5,8 @@ using UnityEngine;
 namespace SphSwe.Networking
 {
     /// <summary>
-    /// キャラクターの硬直と雷砲クールダウンをホスト権威で同期する。
-    /// サーバーは <see cref="StunStatus"/> と <see cref="LightningCannon"/> の
+    /// キャラクターの硬直と必殺技の共通クールダウンをホスト権威で同期する。
+    /// サーバーは <see cref="StunStatus"/> と <see cref="SpecialAttackController"/> の
     /// 残り時間を書き込み、クライアントは受信値を適用する。
     /// </summary>
     [DisallowMultipleComponent]
@@ -18,7 +18,7 @@ namespace SphSwe.Networking
         private StunStatus stunStatus;
 
         [SerializeField]
-        private LightningCannon lightningCannon;
+        private SpecialAttackController specialAttackController;
 
         [SyncVar]
         private float synchronizedStunRemaining;
@@ -35,9 +35,9 @@ namespace SphSwe.Networking
                 stunStatus = GetComponent<StunStatus>();
             }
 
-            if (lightningCannon == null)
+            if (specialAttackController == null)
             {
-                lightningCannon = GetComponent<LightningCannon>();
+                specialAttackController = GetComponent<SpecialAttackController>();
             }
         }
 
@@ -50,9 +50,10 @@ namespace SphSwe.Networking
                     synchronizedStunRemaining = stunStatus.RemainingStunDuration;
                 }
 
-                if (lightningCannon != null)
+                if (specialAttackController != null)
                 {
-                    synchronizedCooldownRemaining = lightningCannon.RemainingCooldownDuration;
+                    synchronizedCooldownRemaining =
+                        specialAttackController.RemainingCooldownDuration;
                 }
 
                 return;
@@ -63,9 +64,11 @@ namespace SphSwe.Networking
                 stunStatus.SetAuthoritativeRemainingStunDuration(synchronizedStunRemaining);
             }
 
-            if (lightningCannon != null)
+            if (specialAttackController != null)
             {
-                lightningCannon.SetAuthoritativeRemainingCooldownDuration(synchronizedCooldownRemaining);
+                specialAttackController.SetAuthoritativeRemainingCooldownDuration(
+                    synchronizedCooldownRemaining
+                );
             }
         }
     }

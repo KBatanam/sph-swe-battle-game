@@ -266,7 +266,8 @@ namespace SphSwe.Editor
                 builder.Append(localPosition.z.ToString("0.000", CultureInfo.InvariantCulture));
 
                 var stunStatus = character.GetComponent<SphSwe.Gameplay.StunStatus>();
-                var lightningCannon = character.GetComponent<SphSwe.Gameplay.LightningCannon>();
+                var specialAttackController =
+                    character.GetComponent<SphSwe.Gameplay.SpecialAttackController>();
                 builder.Append(" stun=");
                 builder.Append(
                     (stunStatus != null ? stunStatus.RemainingStunDuration : 0f)
@@ -274,7 +275,9 @@ namespace SphSwe.Editor
                 );
                 builder.Append(" cooldown=");
                 builder.Append(
-                    (lightningCannon != null ? lightningCannon.RemainingCooldownDuration : 0f)
+                    (specialAttackController != null
+                        ? specialAttackController.RemainingCooldownDuration
+                        : 0f)
                         .ToString("0.00", CultureInfo.InvariantCulture)
                 );
             }

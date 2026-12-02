@@ -182,12 +182,17 @@ namespace SphSwe.Networking
             }
 
             var waveGenerator = localPlayer.GetComponentInChildren<WaveGenerator>();
-            var lightningCannon = localPlayer.GetComponentInChildren<LightningCannon>();
+            var specialAttackController =
+                localPlayer.GetComponentInChildren<SpecialAttackController>();
 
             var waveGenerated = waveGenerator != null && waveGenerator.TryGenerateWave();
-            var lightningFired = lightningCannon != null && lightningCannon.TryFireLightningCannon();
+            var specialAttackUsed =
+                specialAttackController != null &&
+                specialAttackController.TryUseSelectedSpecialAttack();
 
-            Debug.Log($"NETDIAG action=autoact wave={waveGenerated} lightning={lightningFired}");
+            Debug.Log(
+                $"NETDIAG action=autoact wave={waveGenerated} specialAttack={specialAttackUsed}"
+            );
         }
 
         private void UpdateLeave()
@@ -286,7 +291,8 @@ namespace SphSwe.Networking
                     : character.transform.position;
 
                 var stunStatus = character.GetComponent<StunStatus>();
-                var lightningCannon = character.GetComponent<LightningCannon>();
+                var specialAttackController =
+                    character.GetComponent<SpecialAttackController>();
 
                 Debug.Log(
                     $"NETDIAG character index={index} name={character.name} " +
@@ -294,7 +300,7 @@ namespace SphSwe.Networking
                     $"x={localPosition.x.ToString("0.0000", CultureInfo.InvariantCulture)} " +
                     $"z={localPosition.z.ToString("0.0000", CultureInfo.InvariantCulture)} " +
                     $"stun={(stunStatus != null ? stunStatus.RemainingStunDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)} " +
-                    $"cooldown={(lightningCannon != null ? lightningCannon.RemainingCooldownDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)}"
+                    $"cooldown={(specialAttackController != null ? specialAttackController.RemainingCooldownDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)}"
                 );
             }
 

@@ -6,9 +6,9 @@ using UnityEngine;
 namespace SphSwe.Networking
 {
     /// <summary>
-    /// ローカルプレイヤーが発生させた波と雷砲の発射を、
+    /// ローカルプレイヤーが発生させた波と必殺技の使用を、
     /// ホスト権威の流体シミュレーションへ転送する。
-    /// 自分の画面では即座に作用し、サーバー側でも同じインパルスを適用する。
+    /// 自分の画面では即座に作用し、サーバー側でも同じ処理を適用する。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class NetworkCharacterActions : NetworkBehaviour
@@ -19,7 +19,7 @@ namespace SphSwe.Networking
         private WaveGenerator waveGenerator;
 
         [SerializeField]
-        private LightningCannon lightningCannon;
+        private SpecialAttackController specialAttackController;
 
         [SerializeField]
         private SphSweGpuSimulation gpuSimulation;
@@ -31,9 +31,9 @@ namespace SphSwe.Networking
                 waveGenerator = GetComponent<WaveGenerator>();
             }
 
-            if (lightningCannon == null)
+            if (specialAttackController == null)
             {
-                lightningCannon = GetComponent<LightningCannon>();
+                specialAttackController = GetComponent<SpecialAttackController>();
             }
 
             if (gpuSimulation == null)
@@ -51,9 +51,9 @@ namespace SphSwe.Networking
                 waveGenerator.WaveGenerated += OnLocalWaveGenerated;
             }
 
-            if (lightningCannon != null)
+            if (specialAttackController != null)
             {
-                lightningCannon.LightningFired += OnLocalLightningFired;
+                specialAttackController.SpecialAttackUsed += OnLocalSpecialAttackUsed;
             }
         }
 
@@ -64,9 +64,9 @@ namespace SphSwe.Networking
                 waveGenerator.WaveGenerated -= OnLocalWaveGenerated;
             }
 
-            if (lightningCannon != null)
+            if (specialAttackController != null)
             {
-                lightningCannon.LightningFired -= OnLocalLightningFired;
+                specialAttackController.SpecialAttackUsed -= OnLocalSpecialAttackUsed;
             }
 
             base.OnStopClient();
@@ -82,14 +82,14 @@ namespace SphSwe.Networking
             CmdGenerateWave(center, direction, radius, strength);
         }
 
-        private void OnLocalLightningFired()
+        private void OnLocalSpecialAttackUsed()
         {
             if (isServer)
             {
                 return;
             }
 
-            CmdFireLightning();
+            CmdUseSpecialAttack();
         }
 
         [Command]
@@ -111,17 +111,17 @@ namespace SphSwe.Networking
         }
 
         [Command]
-        private void CmdFireLightning()
+        private void CmdUseSpecialAttack()
         {
-            if (lightningCannon == null)
+            if (specialAttackController == null)
             {
                 return;
             }
 
-            var fired = lightningCannon.TryFireLightningCannon();
+            var used = specialAttackController.TryUseSelectedSpecialAttack();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log($"NETDIAG command=lightning applied fired={fired}", this);
+            Debug.Log($"NETDIAG command=special-attack applied used={used}", this);
 #endif
         }
     }

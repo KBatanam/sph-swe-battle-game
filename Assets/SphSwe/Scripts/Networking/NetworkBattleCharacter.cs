@@ -42,7 +42,7 @@ namespace SphSwe.Networking
 
         private BattleCharacterMotor characterMotor;
         private WaveGenerator waveGenerator;
-        private LightningCannon lightningCannon;
+        private SpecialAttackController specialAttackController;
         private bool matchInputEnabled = true;
         private bool viewConfigured;
 
@@ -124,9 +124,9 @@ namespace SphSwe.Networking
                 waveGenerator = GetComponent<WaveGenerator>();
             }
 
-            if (lightningCannon == null)
+            if (specialAttackController == null)
             {
-                lightningCannon = GetComponent<LightningCannon>();
+                specialAttackController = GetComponent<SpecialAttackController>();
             }
         }
 
@@ -184,11 +184,11 @@ namespace SphSwe.Networking
                 waveGenerator.enabled = isLocallyControlled;
             }
 
-            if (lightningCannon != null)
+            if (specialAttackController != null)
             {
-                // クールダウンはホスト権威で進めるため、サーバーでは
-                // 非オーナーのキャラクターもLightningCannonを動かしておく。
-                lightningCannon.enabled = isLocallyControlled || isServer;
+                // 共通クールダウンはホスト権威で進めるため、サーバーでは
+                // 非オーナーのキャラクターもSpecialAttackControllerを動かしておく。
+                specialAttackController.enabled = isLocallyControlled || isServer;
             }
 
             if (enemyController != null)
