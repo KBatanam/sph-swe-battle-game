@@ -437,7 +437,7 @@ MonoBehaviour:
   playerController: {fileID: 0}
   enemyController: {fileID: 0}
   sideBoundaryInset: 0.25
-  sideHeight: 1.5
+  sideHeight: 1.75
 
 --- !u!114 &5629503042878501596
 MonoBehaviour:

@@ -348,6 +348,6 @@ macOSの開発ビルド2プロセスで動作確認した。詳細と検証結�
   `Logs/m4-disconnect-host.log`、`Logs/m4-disconnect-guest.log`
 - 検証画像: `Logs/m4-editor-countdown.png`、`Logs/m4-editor-result.png`、
   `Logs/m4-editor-client-result2.png`
-- 修正: ネットワークキャラクターのY位置をオフラインと同じ1.5へ揃え、水面への埋もれを解消
+- 修正: キャラクターのY位置を `sideHeight=1.75` へ上げ、Cubeの底面を水面に合わせた（オフラインも1.75）
 - 確認済み: 雷命中時の硬直同期（2026年12月9日、マージ後コードで再検証）
 - 次の候補: M5（入力ソース抽象化、AI練習モード維持）、M6（セルフホストリレー）
