@@ -4,7 +4,7 @@
 CBUFFER_START(UnityPerMaterial)
     half4 _RingColor;
     float _ExpansionProgress;
-    float _RingRadius;
+    float _RingHalfWidth;
     float _EdgeSoftness;
     float _Intensity;
 CBUFFER_END

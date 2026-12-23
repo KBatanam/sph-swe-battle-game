@@ -3,8 +3,8 @@ Shader "Custom/TidalBurstRing"
     Properties
     {
         [MainColor] _RingColor("Ring Color", Color) = (0.0, 1.5, 3.0, 1.0)
-        _Progress("Progress", Range(0, 1)) = 0.0
-        _RingWidth("Ring Width", Range(0.001, 0.5)) = 0.08
+        _ExpansionProgress("Expansion Progress", Range(0, 1)) = 0.0
+        _RingHalfWidth("Ring Half Width", Range(0.001, 0.5)) = 0.08
         _EdgeSoftness("Edge Softness", Range(0.001, 0.25)) = 0.04
         _Intensity("Intensity", Range(0.0, 10.0)) = 0.2
     }
@@ -62,8 +62,8 @@ Shader "Custom/TidalBurstRing"
                 float pixelDistanceFromQuadCenter = length(uvFromQuadCenter);
                 float pixelDistanceFromRingCenterline = abs(pixelDistanceFromQuadCenter - _ExpansionProgress);
                 
-                float ringFadeEndDistance = _RingRadius + _EdgeSoftness;
-                half ringMask = 1.0h - smoothstep(_RingRadius, ringFadeEndDistance, pixelDistanceFromRingCenterline);
+                float ringFadeEndDistance = _RingHalfWidth + _EdgeSoftness;
+                half ringMask = 1.0h - smoothstep(_RingHalfWidth, ringFadeEndDistance, pixelDistanceFromRingCenterline);
                 half expansionFade = saturate(1.0h - _ExpansionProgress);
                 
                 half alpha = ringMask * expansionFade * _RingColor.a;
