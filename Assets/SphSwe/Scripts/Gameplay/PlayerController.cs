@@ -1,24 +1,18 @@
-using System;
+using System.Collections.Generic;
+using SphSwe.Validation;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using SphSwe.Validation;
 
 namespace SphSwe.Gameplay
 {
+    /// <summary>
+    /// ローカルプレイヤーの Input System 入力を
+    /// <see cref="ICharacterInputSource"/> として供給する。
+    /// 購読ライフサイクルは <see cref="SetInputEnabled"/> で管理する。
+    /// </summary>
     [DisallowMultipleComponent]
-    public sealed class PlayerController : MonoBehaviour
+    public sealed class PlayerController : MonoBehaviour, ICharacterInputSource
     {
-        [Header("References")]
-
-        [SerializeField, Required]
-        private BattleCharacterMotor characterMotor;
-
-        [SerializeField, Required]
-        private WaveGenerator waveGenerator;
-
-        [SerializeField, Required]
-        private SpecialAttackController specialAttackController;
-
         [Header("Input Actions")]
 
         [SerializeField, Required]
@@ -29,7 +23,7 @@ namespace SphSwe.Gameplay
 
         [SerializeField, Required]
         private InputActionReference useSpecialAttackAction;
-        
+
         [SerializeField, Required]
         private InputActionReference selectSpecialAttackAction;
 
@@ -39,46 +33,123 @@ namespace SphSwe.Gameplay
         /// </summary>
         public float MovementInputSign { get; set; } = 1f;
 
+        private enum PlayerInputEventType
+        {
+            GenerateWave,
+            UseSpecialAttack,
+            SelectSpecialAttack,
+        }
+
+        private readonly struct PlayerInputEvent
+        {
+            public PlayerInputEvent(PlayerInputEventType type, float value)
+            {
+                Type = type;
+                Value = value;
+            }
+
+            public PlayerInputEventType Type { get; }
+
+            public float Value { get; }
+        }
+
+        private readonly List<PlayerInputEvent> pendingEvents = new List<PlayerInputEvent>(8);
+        private bool inputEnabled;
+
         private void Awake()
         {
             ValidateReferences();
         }
 
-        private void OnEnable()
+        private void OnDestroy()
         {
-            movementAction.action.Enable();
-            generateWaveAction.action.performed += OnGenerateWaveActionPerformed;
-            generateWaveAction.action.Enable();
-            useSpecialAttackAction.action.performed += OnUseSpecialAttackActionPerformed;
-            useSpecialAttackAction.action.Enable();
-            selectSpecialAttackAction.action.performed += OnSelectSpecialAttackActionPerformed;
-            selectSpecialAttackAction.action.Enable();
+            if (inputEnabled)
+            {
+                SetInputEnabled(false);
+            }
+            else
+            {
+                pendingEvents.Clear();
+            }
         }
 
-        private void Update()
+        public void SetInputEnabled(bool enabled)
         {
-            var movementInput = movementAction.action.ReadValue<Vector2>();
+            if (enabled)
+            {
+                if (inputEnabled)
+                {
+                    return;
+                }
 
-            characterMotor.SetHorizontalDirection(
-                movementInput.x * MovementInputSign
-            );
-        }
+                pendingEvents.Clear();
 
-        private void OnDisable()
-        {
-            characterMotor.SetHorizontalDirection(0f);
+                SharedInputActionLease.Acquire(movementAction.action);
+                SharedInputActionLease.Acquire(generateWaveAction.action);
+                SharedInputActionLease.Acquire(useSpecialAttackAction.action);
+                SharedInputActionLease.Acquire(selectSpecialAttackAction.action);
+
+                generateWaveAction.action.performed += OnGenerateWaveActionPerformed;
+                useSpecialAttackAction.action.performed += OnUseSpecialAttackActionPerformed;
+                selectSpecialAttackAction.action.performed += OnSelectSpecialAttackActionPerformed;
+
+                inputEnabled = true;
+                return;
+            }
+
+            if (!inputEnabled)
+            {
+                pendingEvents.Clear();
+                return;
+            }
+
             generateWaveAction.action.performed -= OnGenerateWaveActionPerformed;
             useSpecialAttackAction.action.performed -= OnUseSpecialAttackActionPerformed;
             selectSpecialAttackAction.action.performed -= OnSelectSpecialAttackActionPerformed;
-            movementAction.action.Disable();
-            generateWaveAction.action.Disable();
-            useSpecialAttackAction.action.Disable();
-            selectSpecialAttackAction.action.Disable();
+
+            SharedInputActionLease.Release(movementAction.action);
+            SharedInputActionLease.Release(generateWaveAction.action);
+            SharedInputActionLease.Release(useSpecialAttackAction.action);
+            SharedInputActionLease.Release(selectSpecialAttackAction.action);
+
+            pendingEvents.Clear();
+            inputEnabled = false;
         }
 
-        private void OnGenerateWaveActionPerformed(InputAction.CallbackContext context)
+        public void ApplyInput(ICharacterCommandTarget target, float deltaTime)
         {
-            var waveGenerationRequested = waveGenerator.TryGenerateWave();
+            var movementInput = movementAction.action.ReadValue<Vector2>();
+
+            target.SetHorizontalDirection(
+                movementInput.x * MovementInputSign
+            );
+
+            for (var index = 0; index < pendingEvents.Count; index++)
+            {
+                var inputEvent = pendingEvents[index];
+
+                switch (inputEvent.Type)
+                {
+                    case PlayerInputEventType.GenerateWave:
+                        ApplyGenerateWave(target);
+                        break;
+
+                    case PlayerInputEventType.UseSpecialAttack:
+                        ApplyUseSpecialAttack(target);
+                        break;
+
+                    case PlayerInputEventType.SelectSpecialAttack:
+                        ApplySelectSpecialAttack(target, inputEvent.Value);
+                        break;
+                }
+            }
+
+            pendingEvents.Clear();
+        }
+
+        private void ApplyGenerateWave(ICharacterCommandTarget target)
+        {
+            var waveGenerationRequested = target.TryGenerateWave();
 
 #if UNITY_EDITOR
             if (waveGenerationRequested)
@@ -91,9 +162,9 @@ namespace SphSwe.Gameplay
 #endif
         }
 
-        private void OnUseSpecialAttackActionPerformed(InputAction.CallbackContext context)
+        private void ApplyUseSpecialAttack(ICharacterCommandTarget target)
         {
-            var specialAttackUsed = specialAttackController.TryUseSelectedSpecialAttack();
+            var specialAttackUsed = target.TryUseSelectedSpecialAttack();
 
 #if UNITY_EDITOR
             if (specialAttackUsed)
@@ -102,56 +173,65 @@ namespace SphSwe.Gameplay
             }
 #endif
         }
-        
-        private void OnSelectSpecialAttackActionPerformed(InputAction.CallbackContext context)
-        {
-            var selectionDirection = context.ReadValue<float>();
 
+        private static void ApplySelectSpecialAttack(
+            ICharacterCommandTarget target,
+            float selectionDirection)
+        {
             if (selectionDirection > 0f)
             {
-                specialAttackController.SelectPreviousSlot();
+                target.SelectPreviousSpecialAttackSlot();
             }
             else if (selectionDirection < 0f)
             {
-                specialAttackController.SelectNextSlot();
+                target.SelectNextSpecialAttackSlot();
             }
+        }
+
+        private void OnGenerateWaveActionPerformed(InputAction.CallbackContext context)
+        {
+            pendingEvents.Add(
+                new PlayerInputEvent(PlayerInputEventType.GenerateWave, 0f)
+            );
+        }
+
+        private void OnUseSpecialAttackActionPerformed(InputAction.CallbackContext context)
+        {
+            pendingEvents.Add(
+                new PlayerInputEvent(PlayerInputEventType.UseSpecialAttack, 0f)
+            );
+        }
+
+        private void OnSelectSpecialAttackActionPerformed(InputAction.CallbackContext context)
+        {
+            pendingEvents.Add(
+                new PlayerInputEvent(
+                    PlayerInputEventType.SelectSpecialAttack,
+                    context.ReadValue<float>()
+                )
+            );
         }
 
         private void ValidateReferences()
         {
-            if (characterMotor == null)
-            {
-                throw new InvalidOperationException("Character Motor is not assigned.");
-            }
-
-            if (waveGenerator == null)
-            {
-                throw new InvalidOperationException("Wave Generator is not assigned.");
-            }
-
-            if (specialAttackController == null)
-            {
-                throw new InvalidOperationException("Special Attack Controller is not assigned.");
-            }
-
             if (movementAction == null)
             {
-                throw new InvalidOperationException("Movement Action is not assigned.");
+                throw new System.InvalidOperationException("Movement Action is not assigned.");
             }
 
             if (generateWaveAction == null)
             {
-                throw new InvalidOperationException("Generate Wave Action is not assigned.");
+                throw new System.InvalidOperationException("Generate Wave Action is not assigned.");
             }
 
             if (useSpecialAttackAction == null)
             {
-                throw new InvalidOperationException("Use Special Attack Action is not assigned.");
+                throw new System.InvalidOperationException("Use Special Attack Action is not assigned.");
             }
-            
+
             if (selectSpecialAttackAction == null)
             {
-                throw new InvalidOperationException("Select Special Attack Action is not assigned.");
+                throw new System.InvalidOperationException("Select Special Attack Action is not assigned.");
             }
         }
     }

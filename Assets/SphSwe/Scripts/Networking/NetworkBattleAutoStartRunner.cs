@@ -27,8 +27,10 @@ namespace SphSwe.Networking
         private float elapsed;
         private float nextDiagnosticsAt;
         private float nextScreenshotAt;
-        private float nextActionAt;
         private int screenshotIndex;
+        private NetworkIdentity trackedAutoPlayer;
+        private AutoBattleInputSource autoInputSource;
+        private bool autoInputErrorLogged;
 
         private static readonly StringBuilder Builder = new StringBuilder();
 
@@ -78,8 +80,7 @@ namespace SphSwe.Networking
                 }
             }
 
-            UpdateAutoMove();
-            UpdateAutoAction();
+            UpdateAutoInputSource();
             UpdateLeave();
             UpdateDiagnostics();
             UpdateScreenshots();
@@ -114,7 +115,6 @@ namespace SphSwe.Networking
             started = true;
             nextDiagnosticsAt = 0f;
             nextScreenshotAt = options.ScreenshotIntervalSeconds;
-            nextActionAt = options.AutoActionIntervalSeconds;
             lastOfflineCharactersActive = IsOfflinePlayerActive();
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -126,73 +126,69 @@ namespace SphSwe.Networking
 #endif
         }
 
-        private void UpdateAutoMove()
+        private void UpdateAutoInputSource()
         {
-            if (options.AutoMoveSpeed <= 0f)
-            {
-                return;
-            }
+            var hasAutoOptions =
+                options.AutoMoveSpeed > 0f
+                || options.AutoActionIntervalSeconds > 0f;
 
-            var localPlayer = NetworkClient.localPlayer;
+            var localPlayer = hasAutoOptions ? NetworkClient.localPlayer : null;
 
             if (localPlayer == null)
             {
+                trackedAutoPlayer = null;
+                autoInputSource = null;
+                autoInputErrorLogged = false;
                 return;
             }
 
-            var motor = localPlayer.GetComponentInChildren<BattleCharacterMotor>();
+            if (trackedAutoPlayer != localPlayer)
+            {
+                trackedAutoPlayer = localPlayer;
+                autoInputSource = null;
+                autoInputErrorLogged = false;
+            }
 
-            if (motor == null)
+            if (autoInputErrorLogged)
             {
                 return;
             }
 
-            var playerController = localPlayer.GetComponent<PlayerController>();
+            var driver = localPlayer.GetComponent<CharacterInputDriver>();
 
-            if (playerController != null && playerController.enabled)
+            if (driver == null)
             {
-                // 自動移動ではプレイヤー入力がモーターの方向を上書きするため、
-                // ローカルプレイヤーの入力制御だけを止める。
-                playerController.enabled = false;
-            }
-
-            var direction = Mathf.Sin(Time.time * options.AutoMoveSpeed * Mathf.PI);
-            motor.SetHorizontalDirection(direction);
-        }
-
-        private void UpdateAutoAction()
-        {
-            if (options.AutoActionIntervalSeconds <= 0f || !NetworkClient.isConnected)
-            {
+                autoInputErrorLogged = true;
+                Debug.LogError("NETDIAG action=auto-input-error reason=driver-missing");
                 return;
             }
 
-            if (elapsed < nextActionAt)
+            if (autoInputSource == null)
             {
-                return;
+                autoInputSource = localPlayer.GetComponent<AutoBattleInputSource>();
+
+                if (autoInputSource == null)
+                {
+                    autoInputSource = localPlayer.gameObject.AddComponent<AutoBattleInputSource>();
+                }
+
+                autoInputSource.Configure(
+                    options.AutoMoveSpeed,
+                    options.AutoActionIntervalSeconds
+                );
             }
 
-            nextActionAt = elapsed + Mathf.Max(1f, options.AutoActionIntervalSeconds);
-
-            var localPlayer = NetworkClient.localPlayer;
-
-            if (localPlayer == null)
+            if (!ReferenceEquals(driver.InputSourceBehaviour, autoInputSource))
             {
-                return;
+                driver.SetInputSource(autoInputSource);
+
+                Debug.Log(
+                    $"NETDIAG action=auto-input-source installed " +
+                    $"source={autoInputSource.GetType().Name} " +
+                    $"autoMove={options.AutoMoveSpeed} " +
+                    $"autoAction={options.AutoActionIntervalSeconds}"
+                );
             }
-
-            var waveGenerator = localPlayer.GetComponentInChildren<WaveGenerator>();
-            var specialAttackController =
-                localPlayer.GetComponentInChildren<SpecialAttackController>();
-
-            var waveGenerated = waveGenerator != null && waveGenerator.TryGenerateWave();
-            var specialAttackUsed =
-                specialAttackController != null &&
-                specialAttackController.TryUseSelectedSpecialAttack();
-
-            Debug.Log(
-                $"NETDIAG action=autoact wave={waveGenerated} specialAttack={specialAttackUsed}"
-            );
         }
 
         private void UpdateLeave()
@@ -293,6 +289,11 @@ namespace SphSwe.Networking
                 var stunStatus = character.GetComponent<StunStatus>();
                 var specialAttackController =
                     character.GetComponent<SpecialAttackController>();
+                var inputDriver = character.GetComponent<CharacterInputDriver>();
+                var inputSourceName = inputDriver != null &&
+                    inputDriver.InputSourceBehaviour != null
+                    ? inputDriver.InputSourceBehaviour.GetType().Name
+                    : "None";
 
                 Debug.Log(
                     $"NETDIAG character index={index} name={character.name} " +
@@ -300,7 +301,10 @@ namespace SphSwe.Networking
                     $"x={localPosition.x.ToString("0.0000", CultureInfo.InvariantCulture)} " +
                     $"z={localPosition.z.ToString("0.0000", CultureInfo.InvariantCulture)} " +
                     $"stun={(stunStatus != null ? stunStatus.RemainingStunDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)} " +
-                    $"cooldown={(specialAttackController != null ? specialAttackController.RemainingCooldownDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)}"
+                    $"cooldown={(specialAttackController != null ? specialAttackController.RemainingCooldownDuration : 0f).ToString("0.00", CultureInfo.InvariantCulture)} " +
+                    $"inputEnabled={(inputDriver != null && inputDriver.IsInputEnabled)} " +
+                    $"inputActive={(inputDriver != null && inputDriver.IsInputActive)} " +
+                    $"inputSource={inputSourceName}"
                 );
             }
 

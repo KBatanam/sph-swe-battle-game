@@ -23,9 +23,8 @@ namespace SphSwe.Networking
         [SerializeField]
         private PlayerController playerController;
 
-        [Tooltip("オフライン用AI。ネットワークキャラクターでは使用しない。")]
         [SerializeField]
-        private EnemyController enemyController;
+        private CharacterInputDriver inputDriver;
 
         [Header("Placement")]
 
@@ -40,15 +39,14 @@ namespace SphSwe.Networking
 
         public event Action<NetworkPlayerSide> SideResolved;
 
-        private BattleCharacterMotor characterMotor;
-        private WaveGenerator waveGenerator;
         private SpecialAttackController specialAttackController;
-        private bool matchInputEnabled = true;
+        private bool matchInputEnabled;
         private bool viewConfigured;
 
         private void Awake()
         {
             ResolveReferences();
+            ValidateReferences();
         }
 
         /// <summary>
@@ -64,11 +62,6 @@ namespace SphSwe.Networking
 
             matchInputEnabled = inputEnabled;
             ApplyInputAvailability();
-
-            if (!matchInputEnabled && characterMotor != null)
-            {
-                characterMotor.SetHorizontalDirection(0f);
-            }
         }
 
         public override void OnStartServer()
@@ -109,24 +102,27 @@ namespace SphSwe.Networking
                 playerController = GetComponent<PlayerController>();
             }
 
-            if (enemyController == null)
+            if (inputDriver == null)
             {
-                enemyController = GetComponent<EnemyController>();
-            }
-
-            if (characterMotor == null)
-            {
-                characterMotor = GetComponent<BattleCharacterMotor>();
-            }
-
-            if (waveGenerator == null)
-            {
-                waveGenerator = GetComponent<WaveGenerator>();
+                inputDriver = GetComponent<CharacterInputDriver>();
             }
 
             if (specialAttackController == null)
             {
                 specialAttackController = GetComponent<SpecialAttackController>();
+            }
+        }
+
+        private void ValidateReferences()
+        {
+            if (inputDriver == null)
+            {
+                throw new InvalidOperationException("Input Driver is not assigned.");
+            }
+
+            if (playerController == null)
+            {
+                throw new InvalidOperationException("Player Controller is not assigned.");
             }
         }
 
@@ -170,31 +166,18 @@ namespace SphSwe.Networking
         {
             var isLocallyControlled = isLocalPlayer && matchInputEnabled;
 
-            if (playerController != null)
-            {
-                playerController.enabled = isLocallyControlled;
+            // Far側はカメラを180度回転しているため、左右入力も反転する。
+            playerController.MovementInputSign =
+                Side == NetworkPlayerSide.Far ? -1f : 1f;
 
-                // Far側はカメラを180度回転しているため、左右入力も反転する。
-                playerController.MovementInputSign =
-                    Side == NetworkPlayerSide.Far ? -1f : 1f;
-            }
-
-            if (waveGenerator != null)
-            {
-                waveGenerator.enabled = isLocallyControlled;
-            }
+            inputDriver.SetInputEnabled(isLocallyControlled);
 
             if (specialAttackController != null)
             {
                 // 共通クールダウンはホスト権威で進めるため、サーバーでは
                 // 非オーナーのキャラクターもSpecialAttackControllerを動かしておく。
+                // これは入力制御ではなくクールダウン時間更新の担当を表す。
                 specialAttackController.enabled = isLocallyControlled || isServer;
-            }
-
-            if (enemyController != null)
-            {
-                // ネットワーク対戦では AI は使用しない。
-                enemyController.enabled = false;
             }
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using kcp2k;
 using Mirror;
 using SphSwe.Gameplay;
@@ -45,6 +46,7 @@ namespace SphSwe.Editor
             ConfigurePlayerPrefab(playerPrefabAsset);
             ConfigureNetworkManager(playerPrefabAsset, playerCube, enemyCube);
             RemoveNetworkComponents(playerCube);
+            ConfigureOfflinePlayerInstance(playerCube);
             ConfigureObjectiveBall(objectiveBall);
 
             var match = ConfigureMatch(objectiveBall);
@@ -79,10 +81,47 @@ namespace SphSwe.Editor
             try
             {
                 EnsureComponent<NetworkIdentity>(prefabRoot);
-                EnsureComponent<NetworkBattleCharacter>(prefabRoot);
+                var networkCharacter = EnsureComponent<NetworkBattleCharacter>(prefabRoot);
                 EnsureComponent<NetworkCharacterMovement>(prefabRoot);
                 EnsureComponent<NetworkCharacterStatus>(prefabRoot);
                 EnsureComponent<NetworkCharacterActions>(prefabRoot);
+
+                var playerController = GetRequiredComponent<PlayerController>(prefabRoot);
+                var commandExecutor = EnsureComponent<CharacterCommandExecutor>(prefabRoot);
+                var inputDriver = EnsureComponent<CharacterInputDriver>(prefabRoot);
+
+                var serializedExecutor = new SerializedObject(commandExecutor);
+                SetObjectReference(
+                    serializedExecutor,
+                    "characterMotor",
+                    GetRequiredComponent<BattleCharacterMotor>(prefabRoot)
+                );
+                SetObjectReference(
+                    serializedExecutor,
+                    "waveGenerator",
+                    GetRequiredComponent<WaveGenerator>(prefabRoot)
+                );
+                SetObjectReference(
+                    serializedExecutor,
+                    "specialAttackController",
+                    GetRequiredComponent<SpecialAttackController>(prefabRoot)
+                );
+                serializedExecutor.ApplyModifiedProperties();
+
+                var serializedDriver = new SerializedObject(inputDriver);
+                SetObjectReference(serializedDriver, "commandExecutor", commandExecutor);
+                SetObjectReference(
+                    serializedDriver,
+                    "inputSourceBehaviour",
+                    playerController
+                );
+                SetBoolean(serializedDriver, "inputEnabledAtStart", false);
+                serializedDriver.ApplyModifiedProperties();
+
+                var serializedCharacter = new SerializedObject(networkCharacter);
+                SetObjectReference(serializedCharacter, "inputDriver", inputDriver);
+                SetObjectReference(serializedCharacter, "playerController", playerController);
+                serializedCharacter.ApplyModifiedProperties();
 
                 PrefabUtility.SaveAsPrefabAsset(prefabRoot, prefabPath);
             }
@@ -92,6 +131,86 @@ namespace SphSwe.Editor
             }
 
             AssetDatabase.ImportAsset(prefabPath);
+        }
+
+        private static void ConfigureOfflinePlayerInstance(GameObject playerCube)
+        {
+            var inputDriver = GetRequiredComponent<CharacterInputDriver>(playerCube);
+            var serializedDriver = new SerializedObject(inputDriver);
+            SetBoolean(serializedDriver, "inputEnabledAtStart", true);
+            serializedDriver.ApplyModifiedProperties();
+
+            RemoveStalePropertyModifications(
+                playerCube,
+                new HashSet<string>
+                {
+                    "enemyController",
+                    "characterMotor",
+                    "waveGenerator",
+                    "specialAttackController",
+                }
+            );
+
+            EditorUtility.SetDirty(inputDriver);
+        }
+
+        private static void RemoveStalePropertyModifications(
+            GameObject instance,
+            HashSet<string> removedPropertyPaths)
+        {
+            var modifications = PrefabUtility.GetPropertyModifications(instance);
+
+            if (modifications == null || modifications.Length == 0)
+            {
+                return;
+            }
+
+            var filteredModifications = new List<PropertyModification>(
+                modifications.Length
+            );
+
+            for (var index = 0; index < modifications.Length; index++)
+            {
+                var modification = modifications[index];
+
+                if (removedPropertyPaths.Contains(modification.propertyPath)
+                    && IsRemovedFieldOwner(modification.target))
+                {
+                    continue;
+                }
+
+                filteredModifications.Add(modification);
+            }
+
+            if (filteredModifications.Count != modifications.Length)
+            {
+                PrefabUtility.SetPropertyModifications(
+                    instance,
+                    filteredModifications.ToArray()
+                );
+            }
+        }
+
+        private static bool IsRemovedFieldOwner(UnityEngine.Object target)
+        {
+            return target == null
+                || target is PlayerController
+                || target is EnemyController
+                || target is NetworkBattleCharacter;
+        }
+
+        private static T GetRequiredComponent<T>(GameObject gameObject) where T : Component
+        {
+            var component = gameObject.GetComponent<T>();
+
+            if (component == null)
+            {
+                throw new InvalidOperationException(
+                    $"{typeof(T).Name} is not attached to {gameObject.name}."
+                );
+            }
+
+            return component;
         }
 
         private static void ConfigureNetworkManager(
@@ -449,6 +568,23 @@ namespace SphSwe.Editor
             }
 
             property.objectReferenceValue = reference;
+        }
+
+        private static void SetBoolean(
+            SerializedObject serializedObject,
+            string propertyName,
+            bool value)
+        {
+            var property = serializedObject.FindProperty(propertyName);
+
+            if (property == null)
+            {
+                throw new InvalidOperationException(
+                    $"Serialized property {propertyName} was not found."
+                );
+            }
+
+            property.boolValue = value;
         }
     }
 }

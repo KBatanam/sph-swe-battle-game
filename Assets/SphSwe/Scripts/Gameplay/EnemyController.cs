@@ -7,21 +7,12 @@ using SphSwe.Validation;
 namespace SphSwe.Gameplay
 {
     [DisallowMultipleComponent]
-    public sealed class EnemyController : MonoBehaviour
+    public sealed class EnemyController : MonoBehaviour, ICharacterInputSource
     {
         [Header("References")]
 
         [SerializeField, Required]
         private SphSweSimulation simulation;
-
-        [SerializeField, Required]
-        private BattleCharacterMotor characterMotor;
-
-        [SerializeField, Required]
-        private WaveGenerator waveGenerator;
-
-        [SerializeField, Required]
-        private SpecialAttackController specialAttackController;
 
         [SerializeField, Required]
         private Transform playerTransform;
@@ -85,7 +76,12 @@ namespace SphSwe.Gameplay
             ValidateReferences();
         }
 
-        private void Update()
+        public void SetInputEnabled(bool enabled)
+        {
+            // 状態は保持し、ApplyInput が呼ばれないことで停止する。
+        }
+
+        public void ApplyInput(ICharacterCommandTarget target, float deltaTime)
         {
             var simulationTransform = simulation.transform;
             var enemySimulationPosition = simulationTransform.InverseTransformPoint(transform.position);
@@ -97,16 +93,18 @@ namespace SphSwe.Gameplay
             );
 
             UpdateWaveGeneration(
-                Time.deltaTime,
+                target,
+                deltaTime,
                 isObjectiveBallOnEnemySide,
                 enemySimulationPosition.x,
                 objectiveBallSimulationPosition.x
             );
 
-            if (specialAttackController.IsReady)
+            if (target.IsSpecialAttackReady)
             {
                 UpdateLightningAttack(
-                    Time.deltaTime,
+                    target,
+                    deltaTime,
                     enemySimulationPosition.x,
                     playerSimulationPosition.x
                 );
@@ -117,6 +115,7 @@ namespace SphSwe.Gameplay
             isPreparingLightningAttack = false;
 
             MoveTowardHorizontalPosition(
+                target,
                 enemySimulationPosition.x,
                 objectiveBallSimulationPosition.x
             );
@@ -143,6 +142,7 @@ namespace SphSwe.Gameplay
         }
 
         private void UpdateWaveGeneration(
+            ICharacterCommandTarget target,
             float deltaTime,
             bool isObjectiveBallOnEnemySide,
             float enemyPositionX,
@@ -160,7 +160,7 @@ namespace SphSwe.Gameplay
                 return;
             }
 
-            if (!waveGenerator.TryGenerateWave())
+            if (!target.TryGenerateWave())
             {
                 return;
             }
@@ -177,6 +177,7 @@ namespace SphSwe.Gameplay
         }
 
         private void UpdateLightningAttack(
+            ICharacterCommandTarget target,
             float deltaTime,
             float enemyPositionX,
             float playerPositionX)
@@ -187,6 +188,7 @@ namespace SphSwe.Gameplay
             }
 
             MoveTowardHorizontalPosition(
+                target,
                 enemyPositionX,
                 lockedLightningTargetPositionX
             );
@@ -203,7 +205,7 @@ namespace SphSwe.Gameplay
                 return;
             }
 
-            if (specialAttackController.TryUseSelectedSpecialAttack())
+            if (target.TryUseSelectedSpecialAttack())
             {
                 isPreparingLightningAttack = false;
             }
@@ -273,17 +275,20 @@ namespace SphSwe.Gameplay
             return missDirection * missDistance;
         }
 
-        private void MoveTowardHorizontalPosition(float currentPositionX, float targetPositionX)
+        private void MoveTowardHorizontalPosition(
+            ICharacterCommandTarget target,
+            float currentPositionX,
+            float targetPositionX)
         {
             var horizontalDistance = targetPositionX - currentPositionX;
 
             if (Mathf.Abs(horizontalDistance) <= attackHorizontalAlignmentTolerance)
             {
-                characterMotor.SetHorizontalDirection(0f);
+                target.SetHorizontalDirection(0f);
                 return;
             }
 
-            characterMotor.SetHorizontalDirection(Mathf.Sign(horizontalDistance));
+            target.SetHorizontalDirection(Mathf.Sign(horizontalDistance));
         }
 
         private static bool IsHorizontallyAligned(
@@ -292,14 +297,6 @@ namespace SphSwe.Gameplay
             float alignmentTolerance)
         {
             return Mathf.Abs(targetPositionX - currentPositionX) <= alignmentTolerance;
-        }
-
-        private void OnDisable()
-        {
-            if (characterMotor != null)
-            {
-                characterMotor.SetHorizontalDirection(0f);
-            }
         }
 
         private void OnValidate()
@@ -342,21 +339,6 @@ namespace SphSwe.Gameplay
             if (simulation == null)
             {
                 throw new InvalidOperationException("Simulation is not assigned.");
-            }
-
-            if (characterMotor == null)
-            {
-                throw new InvalidOperationException("Character Motor is not assigned.");
-            }
-
-            if (waveGenerator == null)
-            {
-                throw new InvalidOperationException("Wave Generator is not assigned.");
-            }
-
-            if (specialAttackController == null)
-            {
-                throw new InvalidOperationException("Special Attack Controller is not assigned.");
             }
 
             if (playerTransform == null)

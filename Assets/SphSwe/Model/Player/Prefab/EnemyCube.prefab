@@ -19,6 +19,8 @@ GameObject:
   - component: {fileID: 4187786111037975150}
   - component: {fileID: 9170878635685474209}
   - component: {fileID: 3968657237428595622}
+  - component: {fileID: 5984322494955009788}
+  - component: {fileID: 5705130767281380643}
   m_Layer: 0
   m_Name: EnemyCube
   m_TagString: Untagged
@@ -199,9 +201,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gameplay.EnemyController
   simulation: {fileID: 0}
-  characterMotor: {fileID: 8085068804389274552}
-  waveGenerator: {fileID: 7267665182388856566}
-  specialAttackController: {fileID: 3968657237428595622}
   playerTransform: {fileID: 0}
   objectiveBall: {fileID: 0}
   attackHorizontalAlignmentTolerance: 0.2
@@ -248,6 +247,36 @@ MonoBehaviour:
   - {fileID: 4408640398835736011}
   initialSelectedSlotIndex: 0
   cooldownDuration: 5
+--- !u!114 &5984322494955009788
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1731913583891922232}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cc83318864ad48038595b7624c6e0b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SphSwe.Gameplay.CharacterCommandExecutor
+  characterMotor: {fileID: 8085068804389274552}
+  waveGenerator: {fileID: 7267665182388856566}
+  specialAttackController: {fileID: 3968657237428595622}
+--- !u!114 &5705130767281380643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1731913583891922232}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03e6bcab0b37e4db7ae4505a5f3ddcc9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SphSwe.Gameplay.CharacterInputDriver
+  commandExecutor: {fileID: 5984322494955009788}
+  inputSourceBehaviour: {fileID: 4187786111037975150}
+  inputEnabledAtStart: 1
 --- !u!1001 &3080503001689338408
 PrefabInstance:
   m_ObjectHideFlags: 0

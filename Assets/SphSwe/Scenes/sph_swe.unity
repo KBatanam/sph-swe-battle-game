@@ -2024,6 +2024,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1274071154382580963, guid: f360adb474bcd424e8011a4ccd9968c0, type: 3}
+      propertyPath: inputEnabledAtStart
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4125875441369395985, guid: f360adb474bcd424e8011a4ccd9968c0, type: 3}
       propertyPath: m_Name
       value: PlayerCube
@@ -2416,10 +2420,6 @@ PrefabInstance:
       propertyPath: playerTransform
       value: 
       objectReference: {fileID: 1144074823}
-    - target: {fileID: 4187786111037975150, guid: 3fc0757ede70655448dfd53f25881069, type: 3}
-      propertyPath: specialAttackController
-      value: 
-      objectReference: {fileID: 1447003650}
     - target: {fileID: 4408640398835736011, guid: 3fc0757ede70655448dfd53f25881069, type: 3}
       propertyPath: displayName
       value: LIGHTNING CANNON

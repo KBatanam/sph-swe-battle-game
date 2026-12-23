@@ -201,7 +201,8 @@ Unity Editorをホストにする場合は、UniCortex拡張 `battle_network_ses
 - **M3（実装済み）**: 造波・雷のイベント転送。ホストでの適用を確認済み。
   マージ後の `SpecialAttackController` 経路でも再確認済み（2026年12月9日）。側面波の同期は未実装。
 - **M4（実装済み）**: カウントダウン、勝敗条件（先取5点）、結果画面、再戦、切断処理。
-- **M5（未実装）**: 入力ソース抽象化のリファクタ、AI練習モードの維持。
+- **M5（実装済み）**: 入力ソース抽象化のリファクタ、AI練習モードの維持。
+  設計と確認項目は [21-Input-Source-Abstraction.md](21-Input-Source-Abstraction.md) を参照。
 - **M6（未実装）**: セルフホストリレーによるオンライン化。
 
 ## 検証項目
@@ -279,6 +280,49 @@ Finished(5-4, Near) → Countdown → Playing` と、ゲスト退出後の
 `Logs/m3-stun2-host.log`、`Logs/m3-stun2-guest.log`
 
 実入力（キー／マウス）での命中と、硬直中の画面エフェクトの見た目は未確認である。
+
+### M5検証結果（2026年12月24日）
+
+M5の入力ソース抽象化（`CharacterCommandExecutor`、`CharacterInputDriver`、
+`SharedInputActionLease`、`AutoBattleInputSource`）を実装し、macOS開発ビルドの
+2プロセスで既存の検証経路を確認した。
+
+- `Builds/macOS/sph-swe-battle-game-verify.app` のビルドに成功した。
+- ホスト／ゲストとも、ローカルプレイヤーだけが `inputEnabled=True inputActive=True`
+  となり、リモートキャラクターは `inputActive=False` のままだった。
+- `AutoBattleInputSource` 差し替え後も自動移動が同期され、Far側の左右反転が維持された。
+- ゲストの自動造波・必殺技がホストへ適用された
+  （`NETDIAG command=wave applied`、`command=special-attack applied`）。
+- カウントダウン中の入力は無効、`Playing` 中のみ有効で、先取5点の決着と再戦が動作した。
+- ホスト・ゲスト退出後に `offlineCharactersActive=True` へ復帰し、例外・NullReferenceは
+  検出されなかった。
+- セットアップメニュー（`Configure Network Battle` / `Configure Enemy AI`）を
+  それぞれ2回実行しても例外・コンポーネント重複は発生しなかった。
+
+証跡: `Logs/m5-net-host.log`、`Logs/m5-net-guest.log`、
+`Logs/m5-host-leave.log`、`Logs/m5-guest-leave.log`、
+`Logs/m5-setup-network.log`、`Logs/m5-setup-enemy.log`
+
+未確認: OSの実キーボード・マウス操作そのもの（下記のとおり、オフライン復帰後の入力は
+Input Systemの状態イベント注入とスクリーンショットで確認済み）。
+
+### オフライン復帰後の目視確認（2026年12月24日）
+
+ホストが退出してオフラインキャラクターが復帰した後について、開発ビルドの
+`GameObject` 復帰とスクリーンショットで確認した。入力はmacOSのアクセシビリティ制約を
+避けるため、Unity Input Systemの `Keyboard` デバイスへ状態イベントを注入する
+一時QAドライバ（検証後に削除）で実キーと同じ `InputAction` 経路を駆動した。
+
+- 復帰直後はPlayerCubeが画面中央下、EnemyCubeが奥に表示された
+  （`Logs/m5-qa-shots2/host-009.png`）。
+- Dキー注入でPlayerCubeが画面右端まで移動し、x座標が `0.000` から `2.250` へ
+  変化した（`Logs/m5-qa-shots2/host-011.png`、`Logs/m5-offline-qa2.log`）。
+- クールタイム完了後にSpaceキーを注入すると、Playerの必殺技クールタイムが
+  `0.00` から `4.51` へ変化し、入力が必殺技発動まで到達した
+  （`Logs/m5-qa-shots2/host-014.png`、`Logs/m5-offline-qa2.log`）。
+- 復帰後もEnemy AIが造波を継続し（ログ上79回）、雷砲の発射と画面端エフェクト、
+  水面の波を確認した（`Logs/m5-qa-shots2/host-014.png`）。
+- 復帰後のログに例外・NullReferenceは検出されなかった。
 
 ### 検証で見つかった不具合
 
